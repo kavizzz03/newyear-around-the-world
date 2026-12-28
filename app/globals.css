@@ -38,6 +38,20 @@ body {
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55), 0 0 28px rgba(245, 196, 81, 0.12), inset 0 1px 0 rgba(254, 240, 138, 0.12);
 }
 
+/* Lighter GPU-friendly glass blur on mobile devices (eliminates WebGL + blur fill-rate stalls) */
+@media (max-width: 767px) {
+  .glass {
+    background: rgba(8, 15, 34, 0.88);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .glass-gold {
+    background: rgba(10, 18, 38, 0.92);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

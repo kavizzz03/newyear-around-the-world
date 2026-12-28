@@ -620,28 +620,31 @@ export default function CelebrationPlatform() {
 
   return (
     <div className="relative h-[100dvh] w-screen overflow-hidden select-none">
-      {/* 1 & 2. Single Active Main WebGL Context (Halves GPU/RAM footprint on all devices!) */}
-      {!isLandmarkView ? (
-        <div className="touch-none">
-          <WorldGlobe3D
-            visible
-            nowUtcMs={nowUtcMs}
-            selectedLocation={selectedLocation}
-            focusRequestId={focusRequestId}
-            nextCityId={nextCity?.id ?? null}
-            onSelectLocation={(loc) => handleSelectLocation(loc, true)}
-          />
-        </div>
-      ) : (
-        <div className="touch-none">
-          <LandmarkStage3D
-            ref={landmarkRef}
-            visible
-            location={selectedLocation}
-            autoOrbit={autoOrbitLandmark}
-          />
-        </div>
-      )}
+      {/* 1 & 2. Single Active Main WebGL Context (Defer mount during Open Screen & pause under modals for zero mobile lag!) */}
+      {hostPhase !== "welcome" &&
+        (!isLandmarkView ? (
+          <div className="touch-none">
+            <WorldGlobe3D
+              visible
+              paused={hostPhase === "goodbye" || postcardOpen}
+              nowUtcMs={nowUtcMs}
+              selectedLocation={selectedLocation}
+              focusRequestId={focusRequestId}
+              nextCityId={nextCity?.id ?? null}
+              onSelectLocation={(loc) => handleSelectLocation(loc, true)}
+            />
+          </div>
+        ) : (
+          <div className="touch-none">
+            <LandmarkStage3D
+              ref={landmarkRef}
+              visible
+              paused={hostPhase === "goodbye" || postcardOpen}
+              location={selectedLocation}
+              autoOrbit={autoOrbitLandmark}
+            />
+          </div>
+        ))}
 
       {/* 3. Synchronized Fireworks Overlay */}
       <FireworksOverlay

@@ -798,14 +798,19 @@ export default function Avatar3DCanvas({
 
     let rafId = 0;
     let t = 0;
-    const renderLoop = () => {
+    let lastTs = performance.now();
+    const renderLoop = (nowTs = performance.now()) => {
       rafId = requestAnimationFrame(renderLoop);
+      const dt = Math.min(0.05, Math.max(0.001, (nowTs - lastTs) / 1000));
+      lastTs = nowTs;
       if (document.visibilityState === "hidden") return;
 
-      t += 0.024;
+      const step = dt * 60;
+      t += 0.024 * step;
       const curMood = moodRef.current;
 
-      stageGroup.rotation.y += (userYawRef.current - stageGroup.rotation.y) * 0.1;
+      stageGroup.rotation.y +=
+        (userYawRef.current - stageGroup.rotation.y) * Math.min(1, 0.1 * step);
       viceArc.rotation.z = t * 0.45;
 
       rigs.forEach(({ rig, isFemale }, idx) => {

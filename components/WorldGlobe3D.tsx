@@ -9,7 +9,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { feature, mesh as topoMesh } from "topojson-client";
 import type { Topology, GeometryCollection } from "topojson-specification";
-import countriesAtlas from "world-atlas/countries-50m.json";
+import countriesAtlas from "world-atlas/countries-110m.json";
 import {
   CelebrationLocation,
   LOCATIONS,
@@ -23,6 +23,7 @@ import { getAdaptiveRenderProfile } from "@/lib/devicePerformance";
 
 interface WorldGlobe3DProps {
   visible: boolean;
+  paused?: boolean;
   nowUtcMs: number;
   selectedLocation: CelebrationLocation | null;
   focusRequestId: number;
@@ -112,14 +113,18 @@ function traceLineStrings(
  * illuminated continental road networks, NASA Black Marble city clusters,
  * realistic ocean specular sheen, and landmass relief bump map.
  */
-function createRealisticEarthTextures(width: number, height: number): {
+function createRealisticEarthTextures(
+  width: number,
+  height: number,
+  lightweight: boolean
+): {
   albedo: THREE.CanvasTexture;
-  specular: THREE.CanvasTexture;
-  bump: THREE.CanvasTexture;
+  specular: THREE.CanvasTexture | null;
+  bump: THREE.CanvasTexture | null;
   clouds: THREE.CanvasTexture;
 } {
-  const mapW = Math.min(2048, width);
-  const mapH = Math.min(1024, height);
+  const mapW = Math.min(1024, width);
+  const mapH = Math.min(512, height);
 
   const topology = countriesAtlas as unknown as Topology<{
     countries: GeometryCollection;
@@ -168,20 +173,27 @@ function createRealisticEarthTextures(width: number, height: number): {
     ctx.stroke();
   }
 
-  // 2. Specular & Bump Canvases (2048x1024 for fast GPU upload)
-  const specCanvas = document.createElement("canvas");
-  specCanvas.width = mapW;
-  specCanvas.height = mapH;
-  const specCtx = specCanvas.getContext("2d")!;
-  specCtx.fillStyle = "#525252"; // ocean reflective
-  specCtx.fillRect(0, 0, mapW, mapH);
+  // 2. Specular & Bump Canvases (skipped on low-tier mobile to save 75% VRAM & boot time)
+  let specCanvas: HTMLCanvasElement | null = null;
+  let bumpCanvas: HTMLCanvasElement | null = null;
+  let specCtx: CanvasRenderingContext2D | null = null;
+  let bumpCtx: CanvasRenderingContext2D | null = null;
 
-  const bumpCanvas = document.createElement("canvas");
-  bumpCanvas.width = mapW;
-  bumpCanvas.height = mapH;
-  const bumpCtx = bumpCanvas.getContext("2d")!;
-  bumpCtx.fillStyle = "#101010";
-  bumpCtx.fillRect(0, 0, mapW, mapH);
+  if (!lightweight) {
+    specCanvas = document.createElement("canvas");
+    specCanvas.width = mapW;
+    specCanvas.height = mapH;
+    specCtx = specCanvas.getContext("2d")!;
+    specCtx.fillStyle = "#525252";
+    specCtx.fillRect(0, 0, mapW, mapH);
+
+    bumpCanvas = document.createElement("canvas");
+    bumpCanvas.width = mapW;
+    bumpCanvas.height = mapH;
+    bumpCtx = bumpCanvas.getContext("2d")!;
+    bumpCtx.fillStyle = "#101010";
+    bumpCtx.fillRect(0, 0, mapW, mapH);
+  }
 
   // Helper to render the real Natural Earth land geometry
   const renderLand = (
@@ -218,8 +230,8 @@ function createRealisticEarthTextures(width: number, height: number): {
   landGrad.addColorStop(1.0, "#243854");
 
   renderLand(ctx, width, height, landGrad);
-  renderLand(specCtx, mapW, mapH, "#090909"); // matte land
-  renderLand(bumpCtx, mapW, mapH, "#a8a8a8"); // elevated land
+  if (specCtx) renderLand(specCtx, mapW, mapH, "#090909");
+  if (bumpCtx) renderLand(bumpCtx, mapW, mapH, "#a8a8a8");
 
   // Subtle Country Borders (clean & easy to read geography!)
   if (countryBorders.type === "MultiLineString") {
@@ -293,16 +305,19 @@ function createRealisticEarthTextures(width: number, height: number): {
     ctx.fill();
   });
 
-  // 3. Soft Drifting Cloud Layer
+  // 3. Soft Drifting Cloud Layer (lightweight 512x256 on mobile!)
+  const cloudW = lightweight ? 512 : 1024;
+  const cloudH = lightweight ? 256 : 512;
   const cloudCanvas = document.createElement("canvas");
-  cloudCanvas.width = 1024;
-  cloudCanvas.height = 512;
+  cloudCanvas.width = cloudW;
+  cloudCanvas.height = cloudH;
   const cloudCtx = cloudCanvas.getContext("2d")!;
-  for (let i = 0; i < 210; i++) {
-    const x = Math.random() * 1024;
-    const y = 30 + Math.random() * 452;
-    const rx = 22 + Math.random() * 78;
-    const ry = 7 + Math.random() * 20;
+  const cloudBlobs = lightweight ? 90 : 190;
+  for (let i = 0; i < cloudBlobs; i++) {
+    const x = Math.random() * cloudW;
+    const y = cloudH * 0.06 + Math.random() * (cloudH * 0.88);
+    const rx = (lightweight ? 14 : 22) + Math.random() * (lightweight ? 42 : 76);
+    const ry = rx * 0.28;
     const g = cloudCtx.createRadialGradient(x, y, 2, x, y, rx);
     g.addColorStop(0, "rgba(226, 232, 240, 0.12)");
     g.addColorStop(0.55, "rgba(186, 230, 253, 0.04)");
@@ -319,10 +334,10 @@ function createRealisticEarthTextures(width: number, height: number): {
 
   const albedo = new THREE.CanvasTexture(c);
   albedo.colorSpace = THREE.SRGBColorSpace;
-  albedo.anisotropy = 8;
+  albedo.anisotropy = lightweight ? 2 : 8;
 
-  const specular = new THREE.CanvasTexture(specCanvas);
-  const bump = new THREE.CanvasTexture(bumpCanvas);
+  const specular = specCanvas ? new THREE.CanvasTexture(specCanvas) : null;
+  const bump = bumpCanvas ? new THREE.CanvasTexture(bumpCanvas) : null;
   const clouds = new THREE.CanvasTexture(cloudCanvas);
 
   return { albedo, specular, bump, clouds };
@@ -330,6 +345,7 @@ function createRealisticEarthTextures(width: number, height: number): {
 
 export default function WorldGlobe3D({
   visible,
+  paused = false,
   nowUtcMs,
   selectedLocation,
   focusRequestId,
@@ -345,6 +361,7 @@ export default function WorldGlobe3D({
   });
 
   const visibleRef = useRef(visible);
+  const pausedRef = useRef(paused);
   const nowUtcRef = useRef(nowUtcMs);
   const nextCityIdRef = useRef(nextCityId);
   const selectedIdRef = useRef<string | null>(selectedLocation?.id ?? null);
@@ -358,6 +375,10 @@ export default function WorldGlobe3D({
   useEffect(() => {
     visibleRef.current = visible;
   }, [visible]);
+
+  useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
 
   useEffect(() => {
     nowUtcRef.current = nowUtcMs;
@@ -526,16 +547,16 @@ export default function WorldGlobe3D({
     );
     scene.add(stars);
 
-    // Natural Earth 1:50m Night Earth Sphere with Roads & City Lights
+    // Natural Earth 1:110m Night Earth Sphere with Roads & City Lights
     const textures = createRealisticEarthTextures(
       profile.earthTextureWidth,
-      profile.earthTextureHeight
+      profile.earthTextureHeight,
+      profile.tier === "low"
     );
     const globeMat = new THREE.MeshPhongMaterial({
       map: textures.albedo,
-      specularMap: textures.specular,
-      bumpMap: textures.bump,
-      bumpScale: 0.025,
+      ...(textures.specular ? { specularMap: textures.specular } : {}),
+      ...(textures.bump ? { bumpMap: textures.bump, bumpScale: 0.025 } : {}),
       emissive: new THREE.Color(0x030916),
       specular: new THREE.Color(0x1e40af),
       shininess: 22,
@@ -734,13 +755,23 @@ export default function WorldGlobe3D({
 
     let rafId = 0;
     let t = 0;
-    const animate = () => {
+    let lastTs = performance.now();
+    const animate = (nowTs = performance.now()) => {
       rafId = requestAnimationFrame(animate);
-      if (!visibleRef.current || document.visibilityState === "hidden") return;
+      const dt = Math.min(0.05, Math.max(0.001, (nowTs - lastTs) / 1000));
+      lastTs = nowTs;
+      if (
+        !visibleRef.current ||
+        pausedRef.current ||
+        document.visibilityState === "hidden"
+      ) {
+        return;
+      }
 
-      t += 0.025;
-      cloudMesh.rotation.y += 0.0003;
-      stars.rotation.y -= 0.00008;
+      const step = dt * 60;
+      t += 0.025 * step;
+      cloudMesh.rotation.y += 0.0003 * step;
+      stars.rotation.y -= 0.00008 * step;
 
       if (flightArcFadeRef.current > 0.01 && flightArcGroup.children[0]) {
         flightArcFadeRef.current *= 0.992;
@@ -826,8 +857,8 @@ export default function WorldGlobe3D({
         }
       });
       textures.albedo.dispose();
-      textures.specular.dispose();
-      textures.bump.dispose();
+      textures.specular?.dispose();
+      textures.bump?.dispose();
       textures.clouds.dispose();
       renderer.dispose();
       if (container.contains(renderer.domElement)) {

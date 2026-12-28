@@ -31,14 +31,16 @@ export interface LandmarkStageHandle {
 
 interface LandmarkStage3DProps {
   visible: boolean;
+  paused?: boolean;
   location: CelebrationLocation | null;
   autoOrbit: boolean;
 }
 
 const LandmarkStage3D = forwardRef<LandmarkStageHandle, LandmarkStage3DProps>(
-  function LandmarkStage3D({ visible, location, autoOrbit }, ref) {
+  function LandmarkStage3D({ visible, paused = false, location, autoOrbit }, ref) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const visibleRef = useRef(visible);
+    const pausedRef = useRef(paused);
     const autoOrbitRef = useRef(autoOrbit);
 
     const sceneRef = useRef<THREE.Scene | null>(null);
@@ -56,6 +58,10 @@ const LandmarkStage3D = forwardRef<LandmarkStageHandle, LandmarkStage3DProps>(
     useEffect(() => {
       visibleRef.current = visible;
     }, [visible]);
+
+    useEffect(() => {
+      pausedRef.current = paused;
+    }, [paused]);
 
     useEffect(() => {
       autoOrbitRef.current = autoOrbit;
@@ -194,12 +200,22 @@ const LandmarkStage3D = forwardRef<LandmarkStageHandle, LandmarkStage3DProps>(
 
       let rafId = 0;
       let t = 0;
+      let lastTs = performance.now();
 
-      const animate = () => {
+      const animate = (nowTs = performance.now()) => {
         rafId = requestAnimationFrame(animate);
-        if (!visibleRef.current || document.visibilityState === "hidden") return;
+        const dt = Math.min(0.05, Math.max(0.001, (nowTs - lastTs) / 1000));
+        lastTs = nowTs;
+        if (
+          !visibleRef.current ||
+          pausedRef.current ||
+          document.visibilityState === "hidden"
+        ) {
+          return;
+        }
 
-        t += 0.024;
+        const step = dt * 60;
+        t += 0.024 * step;
         const data = animDataRef.current;
 
         // Smooth camera preset transition
@@ -223,10 +239,10 @@ const LandmarkStage3D = forwardRef<LandmarkStageHandle, LandmarkStage3DProps>(
             data.skyMaterial.uniforms.uFlashIntensity.value *= 0.9;
           }
 
-          // Live moving boulevard & bridge traffic
+          // Live moving boulevard & bridge traffic (delta-time normalized!)
           data.vehicles.forEach((v) => {
             if (v.axis === "x") {
-              v.mesh.position.x += v.speed;
+              v.mesh.position.x += v.speed * step;
               if (v.speed > 0 && v.mesh.position.x > v.max) v.mesh.position.x = v.min;
               if (v.speed < 0 && v.mesh.position.x < v.min) v.mesh.position.x = v.max;
             }
@@ -274,17 +290,17 @@ const LandmarkStage3D = forwardRef<LandmarkStageHandle, LandmarkStage3DProps>(
           });
 
           if (data.wheel) {
-            data.wheel.rotation.z += 0.0045;
+            data.wheel.rotation.z += 0.0045 * step;
           }
 
           if (data.ball) {
             data.ball.position.y = 22.8 + Math.sin(t * 0.65) * 3.4;
-            data.ball.rotation.y += 0.028;
-            data.ball.rotation.x += 0.008;
+            data.ball.rotation.y += 0.028 * step;
+            data.ball.rotation.x += 0.008 * step;
           }
 
           if (data.searchlight) {
-            data.searchlight.rotation.y += 0.018;
+            data.searchlight.rotation.y += 0.018 * step;
           }
 
           if (data.confetti) {
@@ -292,8 +308,8 @@ const LandmarkStage3D = forwardRef<LandmarkStageHandle, LandmarkStage3DProps>(
               "position"
             ) as THREE.BufferAttribute;
             for (let i = 0; i < posAttr.count; i++) {
-              let y = posAttr.getY(i) - 0.095;
-              const x = posAttr.getX(i) + Math.sin(t * 2 + i) * 0.028;
+              let y = posAttr.getY(i) - 0.095 * step;
+              const x = posAttr.getX(i) + Math.sin(t * 2 + i) * 0.028 * step;
               if (y < 0.2) y = 34;
               posAttr.setXYZ(i, x, y, posAttr.getZ(i));
             }
@@ -305,7 +321,7 @@ const LandmarkStage3D = forwardRef<LandmarkStageHandle, LandmarkStage3DProps>(
               "position"
             ) as THREE.BufferAttribute;
             for (let i = 0; i < posAttr.count; i++) {
-              let y = posAttr.getY(i) - (0.065 + (i % 5) * 0.014);
+              let y = posAttr.getY(i) - (0.065 + (i % 5) * 0.014) * step;
               if (y < 0.1) y = 4.4;
               posAttr.setY(i, y);
             }
@@ -313,7 +329,7 @@ const LandmarkStage3D = forwardRef<LandmarkStageHandle, LandmarkStage3DProps>(
           }
 
           data.bellRings.forEach((r) => {
-            r.progress += 0.012;
+            r.progress += 0.012 * step;
             if (r.progress > 1.2) r.progress = 0;
             if (r.progress < 0) {
               r.mesh.visible = false;

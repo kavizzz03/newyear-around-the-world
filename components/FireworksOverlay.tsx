@@ -7,6 +7,7 @@ import React, {
   useRef,
 } from "react";
 import { audioEngine } from "@/lib/audioEngine";
+import { getAdaptiveRenderProfile } from "@/lib/devicePerformance";
 
 export type FireworksIntensity = "none" | "sparse" | "celebration";
 
@@ -376,9 +377,11 @@ const FireworksOverlay = forwardRef<FireworksHandle, FireworksOverlayProps>(
         }
       };
 
+      const maxParticles = getAdaptiveRenderProfile().maxFireworkParticles;
       let rafId = 0;
       const tick = () => {
         rafId = requestAnimationFrame(tick);
+        if (document.visibilityState === "hidden") return;
 
         ctx.globalCompositeOperation = "destination-out";
         ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
@@ -449,7 +452,7 @@ const FireworksOverlay = forwardRef<FireworksHandle, FireworksOverlayProps>(
           p.alpha -= p.decay;
 
           if (p.alpha <= 0) {
-            if (p.crossette && particles.length < 2000) {
+            if (p.crossette && particles.length < maxParticles) {
               for (let c = 0; c < 4; c++) {
                 const a = (Math.PI / 2) * c + Math.random() * 0.4;
                 particles.push({
@@ -467,7 +470,7 @@ const FireworksOverlay = forwardRef<FireworksHandle, FireworksOverlayProps>(
                   trail: [],
                 });
               }
-            } else if (p.crackle && particles.length < 2000) {
+            } else if (p.crackle && particles.length < maxParticles) {
               for (let c = 0; c < 4; c++) {
                 const a = Math.random() * Math.PI * 2;
                 particles.push({

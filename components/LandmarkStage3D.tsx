@@ -19,6 +19,7 @@ import {
   createFacadeTexture,
 } from "@/lib/environmentHelpers";
 import { buildRealisticLocationStage } from "@/lib/landmarkBuilders";
+import { getAdaptiveRenderProfile } from "@/lib/devicePerformance";
 
 export type { CameraPreset };
 
@@ -119,6 +120,7 @@ const LandmarkStage3D = forwardRef<LandmarkStageHandle, LandmarkStage3DProps>(
       const container = containerRef.current;
       if (!container) return;
 
+      const profile = getAdaptiveRenderProfile();
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x030714);
       scene.fog = new THREE.FogExp2(0x030714, 0.0095);
@@ -134,25 +136,36 @@ const LandmarkStage3D = forwardRef<LandmarkStageHandle, LandmarkStage3DProps>(
       cameraRef.current = camera;
 
       const renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        powerPreference: "high-performance",
+        antialias: profile.tier !== "low",
+        powerPreference: profile.tier === "low" ? "low-power" : "high-performance",
       });
       renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setPixelRatio(
+        Math.min(window.devicePixelRatio || 1, profile.maxPixelRatio)
+      );
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.18;
       container.appendChild(renderer.domElement);
 
-      const composer = new EffectComposer(renderer);
-      composer.addPass(new RenderPass(scene, camera));
-      const bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(window.innerWidth, window.innerHeight),
-        0.74,
-        0.58,
-        0.24
-      );
-      composer.addPass(bloomPass);
-      composer.addPass(new OutputPass());
+      const onContextLost = (e: Event) => {
+        e.preventDefault();
+      };
+      renderer.domElement.addEventListener("webglcontextlost", onContextLost);
+
+      let composer: EffectComposer | null = null;
+      if (profile.useBloom) {
+        composer = new EffectComposer(renderer);
+        composer.addPass(new RenderPass(scene, camera));
+        composer.addPass(
+          new UnrealBloomPass(
+            new THREE.Vector2(window.innerWidth, window.innerHeight),
+            0.7,
+            0.55,
+            0.24
+          )
+        );
+        composer.addPass(new OutputPass());
+      }
 
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
@@ -175,7 +188,7 @@ const LandmarkStage3D = forwardRef<LandmarkStageHandle, LandmarkStage3DProps>(
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
-        composer.setSize(w, h);
+        composer?.setSize(w, h);
       };
       window.addEventListener("resize", handleResize);
 
@@ -184,7 +197,7 @@ const LandmarkStage3D = forwardRef<LandmarkStageHandle, LandmarkStage3DProps>(
 
       const animate = () => {
         rafId = requestAnimationFrame(animate);
-        if (!visibleRef.current) return;
+        if (!visibleRef.current || document.visibilityState === "hidden") return;
 
         t += 0.024;
         const data = animDataRef.current;
@@ -325,16 +338,25 @@ const LandmarkStage3D = forwardRef<LandmarkStageHandle, LandmarkStage3DProps>(
         }
 
         controls.update();
-        composer.render();
+        if (composer) composer.render();
+        else renderer.render(scene, camera);
       };
       animate();
 
       return () => {
         cancelAnimationFrame(rafId);
+        renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
         controls.removeEventListener("start", onControlStart);
         window.removeEventListener("resize", handleResize);
         controls.dispose();
-        composer.dispose();
+        composer?.dispose();
+        scene.traverse((obj) => {
+          if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
+            obj.geometry?.dispose();
+            if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+            else obj.material?.dispose();
+          }
+        });
         disposableTexturesRef.current.forEach((tex) => tex.dispose());
         disposableTexturesRef.current = [];
         renderer.dispose();

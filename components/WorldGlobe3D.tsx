@@ -19,6 +19,7 @@ import {
   getMidnightWaveLongitude,
 } from "@/lib/locations";
 import { MAJOR_ROAD_NETWORKS, URBAN_CORRIDORS } from "@/lib/worldGeo";
+import { getAdaptiveRenderProfile } from "@/lib/devicePerformance";
 
 interface WorldGlobe3DProps {
   visible: boolean;
@@ -111,16 +112,14 @@ function traceLineStrings(
  * illuminated continental road networks, NASA Black Marble city clusters,
  * realistic ocean specular sheen, and landmass relief bump map.
  */
-function createRealisticEarthTextures(): {
+function createRealisticEarthTextures(width: number, height: number): {
   albedo: THREE.CanvasTexture;
   specular: THREE.CanvasTexture;
   bump: THREE.CanvasTexture;
   clouds: THREE.CanvasTexture;
 } {
-  const width = 4096;
-  const height = 2048;
-  const mapW = 2048;
-  const mapH = 1024;
+  const mapW = Math.min(2048, width);
+  const mapH = Math.min(1024, height);
 
   const topology = countriesAtlas as unknown as Topology<{
     countries: GeometryCollection;
@@ -423,6 +422,7 @@ export default function WorldGlobe3D({
     const container = containerRef.current;
     if (!container) return;
 
+    const profile = getAdaptiveRenderProfile();
     const scene = new THREE.Scene();
 
     const camera = new THREE.PerspectiveCamera(
@@ -434,26 +434,37 @@ export default function WorldGlobe3D({
     camera.position.set(0.5, 1.25, 6.15);
 
     const renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: profile.tier !== "low",
       alpha: true,
-      powerPreference: "high-performance",
+      powerPreference: profile.tier === "low" ? "low-power" : "high-performance",
     });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, profile.maxPixelRatio)
+    );
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
     container.appendChild(renderer.domElement);
 
-    const composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.46,
-      0.42,
-      0.32
-    );
-    composer.addPass(bloomPass);
-    composer.addPass(new OutputPass());
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+    };
+    renderer.domElement.addEventListener("webglcontextlost", onContextLost);
+
+    let composer: EffectComposer | null = null;
+    if (profile.useBloom) {
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      composer.addPass(
+        new UnrealBloomPass(
+          new THREE.Vector2(window.innerWidth, window.innerHeight),
+          0.46,
+          0.42,
+          0.32
+        )
+      );
+      composer.addPass(new OutputPass());
+    }
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -479,8 +490,8 @@ export default function WorldGlobe3D({
     rimLight.position.set(-7, -3, -6);
     scene.add(rimLight);
 
-    // Deep Space Starfield
-    const starCount = 3200;
+    // Deep Space Starfield (adaptive count for low-resource devices)
+    const starCount = profile.starCount;
     const starPositions = new Float32Array(starCount * 3);
     const starColors = new Float32Array(starCount * 3);
     const paletteColors = [
@@ -516,7 +527,10 @@ export default function WorldGlobe3D({
     scene.add(stars);
 
     // Natural Earth 1:50m Night Earth Sphere with Roads & City Lights
-    const textures = createRealisticEarthTextures();
+    const textures = createRealisticEarthTextures(
+      profile.earthTextureWidth,
+      profile.earthTextureHeight
+    );
     const globeMat = new THREE.MeshPhongMaterial({
       map: textures.albedo,
       specularMap: textures.specular,
@@ -526,7 +540,16 @@ export default function WorldGlobe3D({
       specular: new THREE.Color(0x1e40af),
       shininess: 22,
     });
-    scene.add(new THREE.Mesh(new THREE.SphereGeometry(GLOBE_RADIUS, 96, 96), globeMat));
+    scene.add(
+      new THREE.Mesh(
+        new THREE.SphereGeometry(
+          GLOBE_RADIUS,
+          profile.sphereSegments,
+          profile.sphereSegments
+        ),
+        globeMat
+      )
+    );
 
     // Drifting Translucent Cloud Layer
     const cloudMesh = new THREE.Mesh(
@@ -701,7 +724,7 @@ export default function WorldGlobe3D({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
-      composer.setSize(w, h);
+      composer?.setSize(w, h);
     };
 
     renderer.domElement.addEventListener("pointermove", handlePointerMove);
@@ -713,7 +736,7 @@ export default function WorldGlobe3D({
     let t = 0;
     const animate = () => {
       rafId = requestAnimationFrame(animate);
-      if (!visibleRef.current) return;
+      if (!visibleRef.current || document.visibilityState === "hidden") return;
 
       t += 0.025;
       cloudMesh.rotation.y += 0.0003;
@@ -780,19 +803,28 @@ export default function WorldGlobe3D({
       });
 
       controls.update();
-      composer.render();
+      if (composer) composer.render();
+      else renderer.render(scene, camera);
     };
     animate();
 
     return () => {
       cancelAnimationFrame(rafId);
+      renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       controls.removeEventListener("start", onControlStart);
       renderer.domElement.removeEventListener("pointermove", handlePointerMove);
       renderer.domElement.removeEventListener("pointerdown", handlePointerDown);
       renderer.domElement.removeEventListener("pointerup", handlePointerUp);
       window.removeEventListener("resize", handleResize);
       controls.dispose();
-      composer.dispose();
+      composer?.dispose();
+      scene.traverse((obj) => {
+        if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
+          obj.geometry?.dispose();
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+          else obj.material?.dispose();
+        }
+      });
       textures.albedo.dispose();
       textures.specular.dispose();
       textures.bump.dispose();

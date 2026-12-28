@@ -27,6 +27,7 @@ import {
   QUICK_HELP_QUESTIONS,
   answerCompanionQuestion,
   getFireworksReactions,
+  getWelcomeSpeech,
 } from "@/lib/companionGuide";
 import { voiceAssistant } from "@/lib/voiceAssistant";
 import type {
@@ -120,7 +121,13 @@ export default function KavizzHost({
         setAvatarMood("excited");
         setLiveReaction(lines[0]);
         if (voiceOutputOn) {
-          voiceAssistant.speak(lines[0].text, lines[0].speaker, hostLang);
+          voiceAssistant.speak(
+            lines[0].text,
+            lines[0].speaker,
+            hostLang,
+            undefined,
+            lines[0].phonetic
+          );
         }
       }, 650)
     );
@@ -128,7 +135,13 @@ export default function KavizzHost({
       window.setTimeout(() => {
         setLiveReaction(lines[1]);
         if (voiceOutputOn) {
-          voiceAssistant.speak(lines[1].text, lines[1].speaker, hostLang);
+          voiceAssistant.speak(
+            lines[1].text,
+            lines[1].speaker,
+            hostLang,
+            undefined,
+            lines[1].phonetic
+          );
         }
       }, 4800)
     );
@@ -169,10 +182,16 @@ export default function KavizzHost({
     setMicNote(null);
 
     if (voiceOutputOn) {
-      voiceAssistant.speak(reply.text, reply.speaker, hostLang, {
-        onStart: () => setAvatarMood("talking"),
-        onEnd: () => setAvatarMood("happy"),
-      });
+      voiceAssistant.speak(
+        reply.text,
+        reply.speaker,
+        reply.lang,
+        {
+          onStart: () => setAvatarMood("talking"),
+          onEnd: () => setAvatarMood("happy"),
+        },
+        reply.phonetic
+      );
     } else {
       setAvatarMood("talking");
       window.setTimeout(() => setAvatarMood("happy"), 2000);
@@ -213,14 +232,15 @@ export default function KavizzHost({
 
   const handleWelcomeLaunch = () => {
     const speaker = selection === "maya" ? "Maya" : "Kavizz";
-    const spokenGreeting =
-      selection === "both"
-        ? "Hi, I am Kavizz and this is Maya! Welcome to the World New Year 2027 3D Celebration. Let's explore the world together!"
-        : selection === "maya"
-        ? "Hi, I am Maya! So excited to travel the World New Year 2027 Celebration with you!"
-        : "Hi, I am Kavizz! Welcome to the World New Year 2027 Celebration. Let's begin our world tour!";
+    const welcome = getWelcomeSpeech(hostLang, selection);
     if (voiceOutputOn) {
-      voiceAssistant.speak(spokenGreeting, speaker, "en");
+      voiceAssistant.speak(
+        welcome.text,
+        speaker,
+        hostLang,
+        undefined,
+        welcome.phonetic
+      );
     }
     onStartWithAvatar(selection);
   };

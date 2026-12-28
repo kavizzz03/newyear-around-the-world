@@ -620,27 +620,28 @@ export default function CelebrationPlatform() {
 
   return (
     <div className="relative h-[100dvh] w-screen overflow-hidden select-none">
-      {/* 1. Real Natural Earth 1:50m 3D Globe */}
-      <div className="touch-none">
-        <WorldGlobe3D
-          visible={!isLandmarkView}
-          nowUtcMs={nowUtcMs}
-          selectedLocation={selectedLocation}
-          focusRequestId={focusRequestId}
-          nextCityId={nextCity?.id ?? null}
-          onSelectLocation={(loc) => handleSelectLocation(loc, true)}
-        />
-      </div>
-
-      {/* 2. Realistic Entire-Location 3D Landmark Stage */}
-      <div className="touch-none">
-        <LandmarkStage3D
-          ref={landmarkRef}
-          visible={isLandmarkView}
-          location={selectedLocation}
-          autoOrbit={autoOrbitLandmark}
-        />
-      </div>
+      {/* 1 & 2. Single Active Main WebGL Context (Halves GPU/RAM footprint on all devices!) */}
+      {!isLandmarkView ? (
+        <div className="touch-none">
+          <WorldGlobe3D
+            visible
+            nowUtcMs={nowUtcMs}
+            selectedLocation={selectedLocation}
+            focusRequestId={focusRequestId}
+            nextCityId={nextCity?.id ?? null}
+            onSelectLocation={(loc) => handleSelectLocation(loc, true)}
+          />
+        </div>
+      ) : (
+        <div className="touch-none">
+          <LandmarkStage3D
+            ref={landmarkRef}
+            visible
+            location={selectedLocation}
+            autoOrbit={autoOrbitLandmark}
+          />
+        </div>
+      )}
 
       {/* 3. Synchronized Fireworks Overlay */}
       <FireworksOverlay

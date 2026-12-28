@@ -1,10 +1,14 @@
 /**
- * Free, Zero-API-Key Browser Voice Assistant Engine
- * Uses native Web Speech API (speechSynthesis + SpeechRecognition)
- * with distinct Male (Kavizz) and Female (Maya) voice matching and safe fallbacks.
+ * Free, Zero-API-Key Multilingual Browser Voice Assistant Engine
+ * Supports English, Sinhala (සිංහල), and Tamil (தமிழ்) across ALL OSes & devices.
+ * - Matches authentic native OS voices (Microsoft Thilini/Sameera for si-LK,
+ *   Pallavi/Valluvar/Kumar/Saranya for ta-IN/ta-LK, Male/Female for English).
+ * - Automatically falls back to crystal-clear phonetic speech if an OS lacks a
+ *   native Sinhala or Tamil TTS voice pack, ensuring Kavizz & Maya ALWAYS speak aloud!
  */
 
 export type VoiceSpeaker = "Kavizz" | "Maya";
+export type VoiceLang = "en" | "si" | "ta";
 
 interface BrowserSpeechRecognitionEvent {
   results: {
@@ -43,6 +47,23 @@ class FreeVoiceAssistant {
   private voiceEnabled = true;
   private recognition: BrowserSpeechRecognition | null = null;
   private listening = false;
+  private cachedVoices: SpeechSynthesisVoice[] = [];
+  private listenerAttached = false;
+
+  private loadVoices(): SpeechSynthesisVoice[] {
+    if (!this.isSpeechOutputSupported()) return [];
+    if (!this.listenerAttached) {
+      this.listenerAttached = true;
+      window.speechSynthesis.addEventListener?.("voiceschanged", () => {
+        this.cachedVoices = window.speechSynthesis.getVoices();
+      });
+    }
+    const live = window.speechSynthesis.getVoices();
+    if (live.length > 0) {
+      this.cachedVoices = live;
+    }
+    return this.cachedVoices;
+  }
 
   public isVoiceEnabled(): boolean {
     return this.voiceEnabled;
@@ -77,23 +98,22 @@ class FreeVoiceAssistant {
     return this.listening;
   }
 
+  /**
+   * Finds the best voice for speaker + language, and reports whether
+   * a native Sinhala/Tamil voice is genuinely available on this OS.
+   */
   private pickVoice(
     speaker: VoiceSpeaker,
-    langCode: "en" | "si" | "ta"
-  ): SpeechSynthesisVoice | null {
-    if (!this.isSpeechOutputSupported()) return null;
-    const voices = window.speechSynthesis.getVoices();
-    if (!voices || voices.length === 0) return null;
-
-    const targetPrefix =
-      langCode === "si" ? "si" : langCode === "ta" ? "ta" : "en";
-    const langVoices = voices.filter((v) =>
-      v.lang.toLowerCase().startsWith(targetPrefix)
-    );
-    const pool = langVoices.length > 0 ? langVoices : voices;
+    langCode: VoiceLang
+  ): { voice: SpeechSynthesisVoice | null; hasNativeLang: boolean } {
+    const voices = this.loadVoices();
+    if (voices.length === 0) return { voice: null, hasNativeLang: false };
 
     const maleHints = [
       "male",
+      "sameera",
+      "valluvar",
+      "kumar",
       "david",
       "mark",
       "guy",
@@ -102,9 +122,14 @@ class FreeVoiceAssistant {
       "ryan",
       "andrew",
       "george",
+      "ravi",
     ];
     const femaleHints = [
       "female",
+      "thilini",
+      "pallavi",
+      "saranya",
+      "kanimozhi",
       "zira",
       "aria",
       "jenny",
@@ -112,14 +137,39 @@ class FreeVoiceAssistant {
       "victoria",
       "hazel",
       "susan",
-      "natasha",
+      "heera",
+      "neerja",
     ];
     const hints = speaker === "Kavizz" ? maleHints : femaleHints;
 
+    const targetPrefix =
+      langCode === "si" ? "si" : langCode === "ta" ? "ta" : "en";
+
+    const nativePool = voices.filter((v) => {
+      const l = v.lang.toLowerCase();
+      const n = v.name.toLowerCase();
+      if (langCode === "si") return l.startsWith("si") || n.includes("sinhala");
+      if (langCode === "ta") return l.startsWith("ta") || n.includes("tamil");
+      return l.startsWith(targetPrefix);
+    });
+
+    if (nativePool.length > 0) {
+      const matched = nativePool.find((v) =>
+        hints.some((h) => v.name.toLowerCase().includes(h))
+      );
+      return { voice: matched || nativePool[0], hasNativeLang: true };
+    }
+
+    // Fallback to Indian/British/US English voice (reads phonetic Sinhala/Tamil clearly!)
+    const enPool = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
+    const pool = enPool.length > 0 ? enPool : voices;
     const matched = pool.find((v) =>
       hints.some((h) => v.name.toLowerCase().includes(h))
     );
-    return matched || pool[0] || null;
+    return {
+      voice: matched || pool[0] || null,
+      hasNativeLang: langCode === "en",
+    };
   }
 
   public stopSpeaking(): void {
@@ -131,18 +181,26 @@ class FreeVoiceAssistant {
     }
   }
 
+  /**
+   * Speaks text naturally. For Sinhala/Tamil, uses the native Sinhala/Tamil OS voice if present;
+   * otherwise uses `phoneticFallback` (if provided) so every OS speaks clearly without silence!
+   */
   public speak(
     rawText: string,
     speaker: VoiceSpeaker,
-    lang: "en" | "si" | "ta" = "en",
-    callbacks?: { onStart?: () => void; onEnd?: () => void }
+    lang: VoiceLang = "en",
+    callbacks?: { onStart?: () => void; onEnd?: () => void },
+    phoneticFallback?: string
   ): void {
     if (!this.voiceEnabled || !this.isSpeechOutputSupported()) {
       callbacks?.onEnd?.();
       return;
     }
 
-    const clean = stripEmojisForSpeech(rawText);
+    const { voice, hasNativeLang } = this.pickVoice(speaker, lang);
+    const chosenText =
+      !hasNativeLang && phoneticFallback ? phoneticFallback : rawText;
+    const clean = stripEmojisForSpeech(chosenText);
     if (!clean) {
       callbacks?.onEnd?.();
       return;
@@ -151,7 +209,7 @@ class FreeVoiceAssistant {
     try {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(clean);
-      const voice = this.pickVoice(speaker, lang);
+
       if (voice) {
         utter.voice = voice;
         utter.lang = voice.lang;
@@ -160,9 +218,9 @@ class FreeVoiceAssistant {
           lang === "si" ? "si-LK" : lang === "ta" ? "ta-IN" : "en-US";
       }
 
-      // Natural distinct pitch & calm warm cadence for Kavizz (Male) vs Maya (Female)
-      utter.pitch = speaker === "Kavizz" ? 0.94 : 1.14;
-      utter.rate = speaker === "Kavizz" ? 0.98 : 1.02;
+      // Smooth, natural, polite cadence for Kavizz (Male) & Maya (Female)
+      utter.pitch = speaker === "Kavizz" ? 0.94 : 1.13;
+      utter.rate = lang === "en" ? (speaker === "Kavizz" ? 0.97 : 1.0) : 0.93;
       utter.volume = 0.95;
 
       utter.onstart = () => callbacks?.onStart?.();
@@ -176,13 +234,19 @@ class FreeVoiceAssistant {
   }
 
   public startListening(
-    lang: "en" | "si" | "ta",
+    lang: VoiceLang,
     onTranscript: (text: string) => void,
     onError: (msg: string) => void,
     onEnd: () => void
   ): void {
     if (!this.isMicSupported()) {
-      onError("Voice microphone is not supported in this browser—please type your message!");
+      onError(
+        lang === "si"
+          ? "මෙම browser එකේ microphone සහාය නැත — කරුණාකර පහතින් type කරන්න!"
+          : lang === "ta"
+          ? "இந்த உலாவியில் மைக்ரோஃபோன் ஆதரவு இல்லை — கீழே தட்டச்சு செய்யுங்கள்!"
+          : "Voice microphone is not supported in this browser—please type your message!"
+      );
       onEnd();
       return;
     }
@@ -216,9 +280,21 @@ class FreeVoiceAssistant {
 
       rec.onerror = (e) => {
         if (e.error === "not-allowed") {
-          onError("Microphone permission was blocked. Please allow mic access or type below.");
+          onError(
+            lang === "si"
+              ? "Microphone අවසරය අවහිර වී ඇත. කරුණාකර අවසර දෙන්න හෝ type කරන්න."
+              : lang === "ta"
+              ? "மைக்ரோஃபோன் அனுமதி மறுக்கப்பட்டது. அனுமதி அளிக்கவும் அல்லது தட்டச்சு செய்யவும்."
+              : "Microphone permission was blocked. Please allow mic access or type below."
+          );
         } else if (e.error !== "no-speech" && e.error !== "aborted") {
-          onError("Couldn't catch that—try tapping the mic again or typing.");
+          onError(
+            lang === "si"
+              ? "හඬ හඳුනාගැනීමට නොහැකි විය — නැවත උත්සාහ කරන්න හෝ type කරන්න."
+              : lang === "ta"
+              ? "குரல் தெளிவாகக் கேட்கவில்லை — மீண்டும் முயற்சிக்கவும்."
+              : "Couldn't catch that—try tapping the mic again or typing."
+          );
         }
       };
 

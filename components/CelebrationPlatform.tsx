@@ -1538,8 +1538,28 @@ export default function CelebrationPlatform() {
                   </div>
                 </div>
               </div>
+              <div className="border-t border-white/5 pt-1 text-center text-[9px] text-slate-400 lg:hidden">
+                Designed &amp; Developed by{" "}
+                <span className="font-semibold text-amber-300">Kavizz</span> •{" "}
+                <span className="font-semibold text-slate-200">Vexel IT</span>
+              </div>
             </div>
           </footer>
+
+          {/* Subtle Non-Intrusive Bottom-Right Credit Tag (Desktop) */}
+          <div className="glass pointer-events-none fixed right-3 bottom-4 z-20 hidden items-center gap-2 rounded-full px-3.5 py-1.5 text-[10px] text-slate-300 lg:flex">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+            <span>
+              Designed &amp; Developed by{" "}
+              <strong className="font-display font-semibold text-amber-300">
+                Kavizz
+              </strong>{" "}
+              <span className="text-slate-500">•</span>{" "}
+              <strong className="font-display font-semibold text-white">
+                Vexel IT
+              </strong>
+            </span>
+          </div>
         </>
       )}
     </div>

@@ -253,59 +253,62 @@ export default function KavizzHost({
       ? "Maya"
       : "Kavizz";
 
-  // 1. WELCOME MODAL: Full-Body 3D Kavizz & Maya Character Chooser!
+  // 1. MAIN OPEN SCREEN: "Welcome World Trip New Year Celebration 2027 with Kavizz and Maya"
+  //    + "Designed and Developed by Vexel IT by Kavizz" + Full-Body 3D Character Chooser!
   if (phase === "welcome") {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/78 p-3 backdrop-blur-md sm:p-4">
-        <div className="glass-gold relative max-h-[94dvh] w-full max-w-xl overflow-y-auto rounded-3xl p-4 text-center sm:p-6">
-          {/* Language Switcher */}
-          <div className="mb-3 flex items-center justify-center gap-1.5">
-            {(
-              [
-                { id: "en", label: "English" },
-                { id: "si", label: "සිංහල" },
-                { id: "ta", label: "தமிழ்" },
-              ] as { id: HostLang; label: string }[]
-            ).map((l) => (
-              <button
-                key={l.id}
-                onClick={() => setHostLang(l.id)}
-                className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
-                  hostLang === l.id
-                    ? "bg-amber-300 text-slate-950"
-                    : "bg-white/10 text-slate-300 hover:bg-white/20"
-                }`}
-              >
-                {l.label}
-              </button>
-            ))}
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[radial-gradient(circle_at_50%_20%,rgba(244,114,182,0.16),rgba(4,8,20,0.9)_62%)] p-3 backdrop-blur-md sm:p-5">
+        <div className="glass-gold relative max-h-[95dvh] w-full max-w-2xl overflow-y-auto rounded-3xl p-5 text-center sm:p-7">
+          {/* Top Row: Event Badge + Language Switcher */}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-300/12 px-3 py-1 text-[10px] font-bold tracking-widest text-amber-200 uppercase">
+              <Sparkles className="h-3 w-3" />
+              <span>Global 3D Celebration • 2027</span>
+            </div>
+
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  { id: "en", label: "English" },
+                  { id: "si", label: "සිංහල" },
+                  { id: "ta", label: "தமிழ்" },
+                ] as { id: HostLang; label: string }[]
+              ).map((l) => (
+                <button
+                  key={l.id}
+                  onClick={() => setHostLang(l.id)}
+                  className={`rounded-full px-2.5 py-1 text-[10px] font-semibold transition ${
+                    hostLang === l.id
+                      ? "bg-amber-300 text-slate-950"
+                      : "bg-white/10 text-slate-300 hover:bg-white/20"
+                  }`}
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* FULL-BODY 3D AVATAR STAGE (Head to Toe with Legs & Pedestal!) */}
-          <div className="flex justify-center">
+          {/* Main Cinematic Open Screen Headline */}
+          <h1 className="bg-gradient-to-r from-amber-100 via-amber-300 to-rose-200 bg-clip-text font-display text-2xl leading-tight font-bold tracking-tight text-transparent sm:text-3xl md:text-4xl">
+            Welcome to World Trip New Year Celebration 2027
+          </h1>
+          <p className="mt-1 font-display text-sm font-semibold text-sky-300 sm:text-base">
+            with Kavizz &amp; Maya
+          </p>
+
+          {/* FULL-BODY 3D AVATAR STAGE (Head to Toe, Drag to Rotate 360°) */}
+          <div className="mt-3.5 flex justify-center">
             <Avatar3DCanvas
               selection={selection}
               mood="wave"
               framing="full"
-              className="h-52 w-full max-w-[340px] sm:h-60 sm:max-w-[380px]"
+              className="h-52 w-full max-w-[380px] sm:h-64 sm:max-w-[430px]"
             />
           </div>
 
-          <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-300/12 px-3 py-1 text-[11px] font-semibold text-amber-200">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Full-Body 3D Voice Hosts • Kavizz &amp; Maya</span>
-          </div>
-
-          <h2 className="mt-2 font-display text-xl font-bold text-white sm:text-2xl">
-            {selection === "maya"
-              ? "Hi, I am Maya! 👋"
-              : selection === "both"
-              ? "Hi, we're Kavizz & Maya! 👋"
-              : `${script.greeting} 👋`}
-          </h2>
-          <p className="mt-1 text-xs leading-relaxed text-slate-300">
-            Who would you like to travel the World New Year 2027 Celebration with?
-            Talk with us by voice or chat anytime!
+          <p className="mt-2 text-[11px] text-slate-400">
+            Drag to rotate Kavizz &amp; Maya in 3D • Choose your travel companion below
           </p>
 
           {/* Character Selector: Kavizz (Male) | Maya (Female) | Both */}
@@ -334,7 +337,7 @@ export default function KavizzHost({
             ))}
           </div>
 
-          {/* Join vs Travel Alone / Deactivate */}
+          {/* Join vs Travel Alone */}
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             <button
               onClick={handleWelcomeLaunch}
@@ -345,7 +348,7 @@ export default function KavizzHost({
               ) : (
                 <UserCheck className="h-4 w-4 shrink-0" />
               )}
-              <span>Join Tour with {labelForSelection}</span>
+              <span>Start World Trip with {labelForSelection}</span>
             </button>
             <button
               onClick={onDeactivateAvatar}
@@ -354,6 +357,18 @@ export default function KavizzHost({
               <Compass className="h-4 w-4" />
               <span>Travel Alone</span>
             </button>
+          </div>
+
+          {/* Professional Open Screen Attribution Footer */}
+          <div className="mt-4 border-t border-white/10 pt-3 text-center">
+            <p className="text-[11px] font-medium tracking-wide text-slate-400">
+              Designed &amp; Developed by{" "}
+              <span className="font-display font-bold text-amber-300">
+                Vexel IT
+              </span>{" "}
+              by{" "}
+              <span className="font-display font-bold text-white">Kavizz</span>
+            </p>
           </div>
         </div>
       </div>

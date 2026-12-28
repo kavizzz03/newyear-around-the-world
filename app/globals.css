@@ -1,0 +1,143 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-gold: #f5c451;
+  --color-cyanGlow: #38bdf8;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: radial-gradient(circle at 50% 42%, #09132a 0%, #040814 100%);
+  color: #f1f5f9;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.glass {
+  background: rgba(8, 15, 34, 0.74);
+  backdrop-filter: blur(20px) saturate(135%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.glass-gold {
+  background: rgba(10, 18, 38, 0.82);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid rgba(245, 196, 81, 0.34);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55), 0 0 28px rgba(245, 196, 81, 0.12), inset 0 1px 0 rgba(254, 240, 138, 0.12);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.02);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 196, 81, 0.55);
+}
+
+/* Harmonious Gold-Cyan Wave Slider */
+input[type="range"].wave-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #38bdf8 0%, #f5c451 100%);
+  outline: none;
+}
+
+input[type="range"].wave-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 3px solid #f5c451;
+  cursor: pointer;
+  box-shadow: 0 0 14px rgba(245, 196, 81, 0.9);
+  transition: transform 0.15s ease;
+}
+
+input[type="range"].wave-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+@keyframes pulseGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 12px rgba(245, 196, 81, 0.36);
+  }
+  50% {
+    box-shadow: 0 0 24px rgba(245, 196, 81, 0.78);
+  }
+}
+
+.animate-pulse-gold {
+  animation: pulseGlow 2.4s infinite ease-in-out;
+}
+
+@keyframes countdownPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  28% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-countdown-pop {
+  animation: countdownPop 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes kavizzWave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-16deg);
+  }
+  55% {
+    transform: rotate(12deg);
+  }
+  80% {
+    transform: rotate(-10deg);
+  }
+}
+
+.animate-kavizz-wave {
+  animation: kavizzWave 1.6s ease-in-out infinite;
+}

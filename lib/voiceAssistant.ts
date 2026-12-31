@@ -44,7 +44,8 @@ function stripEmojisForSpeech(text: string): string {
 }
 
 class FreeVoiceAssistant {
-  private voiceEnabled = true;
+  // Starts MUTED by default; agents only speak aloud once the user explicitly unmutes!
+  private voiceEnabled = false;
   private recognition: BrowserSpeechRecognition | null = null;
   private listening = false;
   private cachedVoices: SpeechSynthesisVoice[] = [];

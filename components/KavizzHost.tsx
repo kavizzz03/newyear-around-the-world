@@ -77,7 +77,8 @@ export default function KavizzHost({
   const [panelOpen, setPanelOpen] = useState(false);
   const [inputText, setInputText] = useState("");
   const [avatarMood, setAvatarMood] = useState<AvatarMood>("happy");
-  const [voiceOutputOn, setVoiceOutputOn] = useState(true);
+  // Agents start MUTED on launch; they only speak aloud after the user clicks Unmute!
+  const [voiceOutputOn, setVoiceOutputOn] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [micNote, setMicNote] = useState<string | null>(null);
   const [liveReaction, setLiveReaction] = useState<{
@@ -259,11 +260,34 @@ export default function KavizzHost({
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-[radial-gradient(circle_at_50%_20%,rgba(244,114,182,0.16),rgba(4,8,20,0.9)_62%)] p-3 backdrop-blur-md sm:p-5">
         <div className="glass-gold relative max-h-[95dvh] w-full max-w-2xl overflow-y-auto rounded-3xl p-5 text-center sm:p-7">
-          {/* Top Row: Event Badge + Language Switcher */}
+          {/* Top Row: Event Badge + Voice Unmute Toggle + Language Switcher */}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-300/12 px-3 py-1 text-[10px] font-bold tracking-widest text-amber-200 uppercase">
-              <Sparkles className="h-3 w-3" />
-              <span>Global 3D Celebration • 2027</span>
+            <div className="flex items-center gap-1.5">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-300/12 px-3 py-1 text-[10px] font-bold tracking-widest text-amber-200 uppercase">
+                <Sparkles className="h-3 w-3" />
+                <span>2027 World Tour</span>
+              </div>
+
+              <button
+                onClick={handleToggleVoiceOutput}
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition ${
+                  voiceOutputOn
+                    ? "border-emerald-400/50 bg-emerald-400/15 text-emerald-200"
+                    : "border-white/15 bg-white/8 text-slate-300 hover:border-amber-300/50 hover:text-amber-200"
+                }`}
+                title={
+                  voiceOutputOn
+                    ? "Agents voice is active (tap to mute)"
+                    : "Agents start muted (tap to unmute voice)"
+                }
+              >
+                {voiceOutputOn ? (
+                  <Volume2 className="h-3 w-3" />
+                ) : (
+                  <VolumeX className="h-3 w-3" />
+                )}
+                <span>{voiceOutputOn ? "Voice On" : "Muted • Unmute"}</span>
+              </button>
             </div>
 
             <div className="flex items-center gap-1">
@@ -485,18 +509,23 @@ export default function KavizzHost({
                 ))}
                 <button
                   onClick={handleToggleVoiceOutput}
-                  className={`rounded-lg p-1 ${
+                  className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold transition ${
                     voiceOutputOn
-                      ? "bg-amber-300/20 text-amber-300"
-                      : "bg-white/10 text-slate-400"
+                      ? "bg-emerald-400/20 text-emerald-200"
+                      : "bg-white/10 text-slate-300 hover:text-amber-200"
                   }`}
-                  title={voiceOutputOn ? "Mute Host Voice" : "Unmute Host Voice"}
+                  title={
+                    voiceOutputOn
+                      ? "Mute Kavizz & Maya Voice"
+                      : "Unmute Kavizz & Maya Voice to Talk"
+                  }
                 >
                   {voiceOutputOn ? (
-                    <Volume2 className="h-3.5 w-3.5" />
+                    <Volume2 className="h-3 w-3" />
                   ) : (
-                    <VolumeX className="h-3.5 w-3.5" />
+                    <VolumeX className="h-3 w-3" />
                   )}
+                  <span>{voiceOutputOn ? "On" : "Muted"}</span>
                 </button>
                 <button
                   onClick={() => {
@@ -533,7 +562,9 @@ export default function KavizzHost({
               <span className="text-slate-400">
                 {isListening
                   ? "🎙️ Listening to your voice..."
-                  : "Free Voice AI • No API key needed"}
+                  : voiceOutputOn
+                  ? "🔊 Voice Active • Free AI"
+                  : "🔇 Muted • Tap 'Muted' above to unmute voice"}
               </span>
               <div className="flex gap-1">
                 {(["en", "si", "ta"] as HostLang[]).map((l) => (
@@ -666,26 +697,51 @@ export default function KavizzHost({
         </div>
       )}
 
-      {/* Compact Always-Accessible Voice Companion Pill */}
-      <button
-        onClick={() => setPanelOpen((o) => !o)}
-        className="glass flex items-center gap-2 rounded-full border-amber-300/40 px-3 py-2 text-xs font-semibold text-white shadow-lg transition hover:border-amber-300"
-        title="Talk to Kavizz & Maya (Voice AI Guide)"
-      >
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-300/20 text-amber-300">
-          {isListening ? (
-            <Mic className="h-3.5 w-3.5 animate-pulse text-rose-400" />
+      {/* Compact Always-Accessible Voice Companion Pill + 1-Tap Unmute/Mute Toggle */}
+      <div className="flex items-center gap-1.5">
+        <button
+          onClick={() => setPanelOpen((o) => !o)}
+          className="glass flex items-center gap-2 rounded-full border-amber-300/40 px-3 py-2 text-xs font-semibold text-white shadow-lg transition hover:border-amber-300"
+          title="Talk to Kavizz & Maya (Voice AI Guide)"
+        >
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-300/20 text-amber-300">
+            {isListening ? (
+              <Mic className="h-3.5 w-3.5 animate-pulse text-rose-400" />
+            ) : (
+              <MessageSquare className="h-3.5 w-3.5" />
+            )}
+          </span>
+          <span className="font-display text-xs font-bold">
+            {labelForSelection}
+          </span>
+          <span className="hidden rounded-full bg-sky-400/20 px-1.5 py-0.5 text-[9px] font-bold text-sky-300 sm:inline">
+            Voice AI
+          </span>
+        </button>
+
+        <button
+          onClick={handleToggleVoiceOutput}
+          className={`glass flex items-center gap-1 rounded-full px-2.5 py-2 text-[11px] font-semibold shadow-lg transition ${
+            voiceOutputOn
+              ? "border-emerald-400/50 text-emerald-200 hover:border-emerald-300"
+              : "border-white/15 text-slate-300 hover:border-amber-300/60 hover:text-amber-200"
+          }`}
+          title={
+            voiceOutputOn
+              ? "Agents voice is unmuted (tap to mute)"
+              : "Agents are muted (tap to unmute voice)"
+          }
+        >
+          {voiceOutputOn ? (
+            <Volume2 className="h-3.5 w-3.5" />
           ) : (
-            <MessageSquare className="h-3.5 w-3.5" />
+            <VolumeX className="h-3.5 w-3.5" />
           )}
-        </span>
-        <span className="font-display text-xs font-bold">
-          {labelForSelection}
-        </span>
-        <span className="hidden rounded-full bg-sky-400/20 px-1.5 py-0.5 text-[9px] font-bold text-sky-300 sm:inline">
-          Voice AI
-        </span>
-      </button>
+          <span className="hidden sm:inline">
+            {voiceOutputOn ? "Unmuted" : "Muted"}
+          </span>
+        </button>
+      </div>
     </div>
   );
 }
